@@ -10,6 +10,7 @@ import feign.codec.ErrorDecoder;
 import feign.form.spring.SpringFormEncoder;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.openfeign.support.FeignHttpMessageConverters;
 import org.springframework.cloud.openfeign.support.SpringEncoder;
@@ -35,6 +36,17 @@ public class UniproofClientConfig {
 
     @Autowired
     private ObjectProvider<FeignHttpMessageConverters> messageConverters;
+
+    /**
+     * Fills this client's message converters while its context starts. spring-cloud-openfeign
+     * 5.0.2 fills them on the first call and publishes the list before filling it, so two
+     * calls at once after a deploy could get an empty list ("'messageConverters' must not be
+     * empty"). Each Feign client has its own context, so this runs once per client.
+     */
+    @Bean
+    SmartInitializingSingleton messageConvertersWarmUpBackConnector() {
+        return () -> messageConverters.ifAvailable(FeignHttpMessageConverters::getConverters);
+    }
 
     @Bean
     Logger.Level feignLoggerLevelBackConnector() {
