@@ -52,6 +52,11 @@ public class ApiResponse<T> {
         return new ApiResponse<>(e.getStatusCode(), null, e.getApiError(), e.getRawBody());
     }
 
+    /** Failure without an HTTP error, such as the {@code errors} of a GraphQL response. */
+    public static <T> ApiResponse<T> fail(int statusCode, String message) {
+        return new ApiResponse<>(statusCode, null, null, message);
+    }
+
     /** A chamada foi bem-sucedida? */
     public boolean isSuccess() {
         return error == null && rawError == null;

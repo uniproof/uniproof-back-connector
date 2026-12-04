@@ -617,6 +617,106 @@ public class UniproofApiNotaryService {
         ).getBody();
     }
 
+    static final String NOTARY_CONTAINERS_QUERY = """
+            query notaryContainers($ownerType: String!, $ownerId: ID!, $containerId: ID, $containerTypes: [String],
+                                   $limit: Int, $offset: Int) {
+              notaryContainers(ownerType: $ownerType, ownerId: $ownerId, containerId: $containerId,
+                               containerTypes: $containerTypes, limit: $limit, offset: $offset) {
+                id sequentialId parentId name description deleted
+                owner { id type }
+              }
+            }""";
+
+    static final String NOTARY_EDIT_CONTAINER_MUTATION = """
+            mutation notaryEditContainer($id: ID!, $name: String!, $description: String) {
+              notaryEditContainer(id: $id, name: $name, description: $description) {
+                id sequentialId parentId name description deleted
+              }
+            }""";
+
+    /** Page size of {@code notaryContainers}; without a limit the API returns only 10. */
+    static final int FOLDERS_PAGE = 100;
+    private static final int FOLDERS_MAX_PAGES = 50;
+
+    /**
+     * Folders ({@code container_types.identifier = folder}) of a company, at the root or under
+     * {@code parentId}, all pages. The API also returns public and role folders in the same
+     * list; only the ones owned by the company itself are kept.
+     */
+    public ApiResponse<List<Container>> listCompanyFolders(
+            Long companyId,
+            String parentId,
+            @NonNull String notaryToken) {
+        List<Container> all = new ArrayList<>();
+        int status = 200;
+        for (int page = 0; page < FOLDERS_MAX_PAGES; page++) {
+            Map<String, Object> variables = new HashMap<>();
+            variables.put("ownerType", "Company");
+            variables.put("ownerId", String.valueOf(companyId));
+            variables.put("containerId", parentId);
+            variables.put("containerTypes", List.of("folder"));
+            variables.put("limit", FOLDERS_PAGE);
+            variables.put("offset", page * FOLDERS_PAGE);
+            ApiResponse<NotaryContainersResponse> response = executar(() -> uniproofNotaryClient.notaryContainers(
+                    new GraphqlRequest(NOTARY_CONTAINERS_QUERY, variables), notaryToken));
+            if (!response.isSuccess()) {
+                return ApiResponse.fail(response.getStatusCode(), response.getErrorMessage());
+            }
+            NotaryContainersResponse body = response.getData();
+            if (body == null || graphqlFailed(body.getErrors()) || body.getData() == null) {
+                return ApiResponse.fail(response.getStatusCode(), graphqlMessage(body == null ? null : body.getErrors()));
+            }
+            status = response.getStatusCode();
+            List<Container> items = body.getData().getNotaryContainers() == null ? List.of()
+                    : body.getData().getNotaryContainers();
+            all.addAll(items);
+            if (items.size() < FOLDERS_PAGE) {
+                break;
+            }
+        }
+        List<Container> folders = all.stream()
+                .filter(c -> c.getOwner() != null && "Company".equalsIgnoreCase(c.getOwner().getType())
+                        && String.valueOf(companyId).equals(c.getOwner().getId()))
+                .filter(c -> !Boolean.TRUE.equals(c.getDeleted()))
+                .toList();
+        return ApiResponse.ok(status, folders);
+    }
+
+    /** Changes the name and description of a container (GraphQL {@code notaryEditContainer}). */
+    public ApiResponse<Container> editContainer(
+            String containerId,
+            @NonNull String name,
+            String description,
+            @NonNull String notaryToken) {
+        Map<String, Object> variables = new HashMap<>();
+        variables.put("id", containerId);
+        variables.put("name", name);
+        variables.put("description", description);
+        ApiResponse<NotaryEditContainerResponse> response = executar(() -> uniproofNotaryClient.notaryEditContainer(
+                new GraphqlRequest(NOTARY_EDIT_CONTAINER_MUTATION, variables), notaryToken));
+        if (!response.isSuccess()) {
+            return ApiResponse.fail(response.getStatusCode(), response.getErrorMessage());
+        }
+        NotaryEditContainerResponse body = response.getData();
+        if (body == null || graphqlFailed(body.getErrors()) || body.getData() == null
+                || body.getData().getNotaryEditContainer() == null) {
+            return ApiResponse.fail(response.getStatusCode(), graphqlMessage(body == null ? null : body.getErrors()));
+        }
+        return ApiResponse.ok(response.getStatusCode(), body.getData().getNotaryEditContainer());
+    }
+
+    private static boolean graphqlFailed(List<GraphqlError> errors) {
+        return errors != null && !errors.isEmpty();
+    }
+
+    private static String graphqlMessage(List<GraphqlError> errors) {
+        if (errors == null || errors.isEmpty()) {
+            return "Empty GraphQL response";
+        }
+        return errors.stream().map(GraphqlError::getMessage).filter(java.util.Objects::nonNull)
+                .reduce((a, b) -> a + "; " + b).orElse("GraphQL error");
+    }
+
     public List<CartItem> sendCartItems(
             CartConfirmRequest lotItemIds,
             @NonNull String notaryToken) {
