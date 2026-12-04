@@ -3,8 +3,6 @@ package br.com.uniproof.integration.brasilapi;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.net.URI;
@@ -26,10 +24,11 @@ import java.util.Optional;
  * {@link BrasilApiException} is thrown, so callers can tell "does not exist" from "could not
  * ask".</p>
  *
- * <p>Use: {@code @Import(BrasilApiConfiguration.class)} in the host application.</p>
+ * <p>Not a component: the only bean definition is in {@link BrasilApiConfiguration}, which hosts
+ * get by scanning {@code br.com.uniproof.integration} or by {@code @Import}.</p>
  */
 @Slf4j
-@Service
+
 public class BrasilApiService {
 
     static final int ATTEMPTS = 3;
@@ -45,7 +44,7 @@ public class BrasilApiService {
         void sleep(Duration duration) throws InterruptedException;
     }
 
-    public BrasilApiService(@Value("${brasilapi.url:https://brasilapi.com.br/api}") String baseUrl) {
+    public BrasilApiService(String baseUrl) {
         this(baseUrl, d -> Thread.sleep(d.toMillis()));
     }
 
