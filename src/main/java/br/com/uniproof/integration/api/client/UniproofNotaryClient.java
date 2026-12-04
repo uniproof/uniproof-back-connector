@@ -125,20 +125,6 @@ public interface UniproofNotaryClient {
             @RequestHeader("X-Company-Token") String notaryToken
     );
 
-    /** GraphQL {@code notaryContainers}: the folders of an owner (no REST route lists them). */
-    @PostMapping(value = "/graphql", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<NotaryContainersResponse> notaryContainers(
-            @RequestBody GraphqlRequest request,
-            @RequestHeader("X-Company-Token") String notaryToken
-    );
-
-    /** GraphQL {@code notaryEditContainer}: changes name and description (no REST route does). */
-    @PostMapping(value = "/graphql", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<NotaryEditContainerResponse> notaryEditContainer(
-            @RequestBody GraphqlRequest request,
-            @RequestHeader("X-Company-Token") String notaryToken
-    );
-
     //Documents
     @PostMapping(value = "/notaries/documents")
     ResponseEntity<DocumentRequest> linkLocationToDocument(

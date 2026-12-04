@@ -27,11 +27,5 @@ public class Container {
     private String target;
     private Long sequence;
     private String tooltip;
-    /** Filled by {@code GET /notaries/containers/:id} */
-    private Address commercialAddress;
-    /** Filled by {@code GET /notaries/containers/:id} */
-    private Address invoiceAddress;
-    /** Filled by the GraphQL queries ({@code owner { id type }}) */
-    private ContainerOwnerRef owner;
 
 }
